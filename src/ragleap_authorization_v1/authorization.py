@@ -163,6 +163,8 @@ def verify_authorization(
     artifact: Any,
     options: dict[str, Any],
     replay_checker: ReplayChecker | None = None,
+    proposed_action: Any | None = None,
+    state_snapshot: Any | None = None,
 ) -> VerificationResult:
     """Verify Encoding A in the normative step order; never mutates replay state."""
     if "now" not in options or not _is_safe_int(options.get("now")):
@@ -241,6 +243,16 @@ def verify_authorization(
     expected_policy = options.get("expectedPolicyId")
     if expected_policy is not None and artifact["policy_id"] != expected_policy:
         return _invalid(14, "AUTH_POLICY_ID_MISMATCH")
+
+    # Enforcement-boundary bindings are step 15 and must precede replay step 16.
+    if proposed_action is not None:
+        action_hash = hashlib.sha256(canonical_json(proposed_action)).hexdigest()
+        if action_hash != artifact["intent_hash"]:
+            return _invalid(15, "INTENT_HASH_MISMATCH")
+    if state_snapshot is not None:
+        state_hash = hashlib.sha256(canonical_json(state_snapshot)).hexdigest()
+        if state_hash != artifact["state_hash"]:
+            return _invalid(15, "STATE_HASH_MISMATCH")
 
     checker = replay_checker or SetReplayChecker(options.get("consumedAuthIds", []))
     if checker.is_consumed(artifact["auth_id"]):
