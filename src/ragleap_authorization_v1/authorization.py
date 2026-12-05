@@ -91,7 +91,7 @@ def _field_integrity(artifact: Any) -> VerificationResult | None:
     if any(key not in _ALLOWED_FIELDS for key in artifact):
         return _invalid(2, "AUTH_SIGNATURE_INVALID", "unknown top-level field")
     if "state_hash" not in artifact:
-        return _invalid(2, "AUTH_STATE_HASH_MISSING")
+        return _invalid(2, "AUTH_MISSING_FIELD", "missing state_hash")
     if not isinstance(artifact.get("state_hash"), str):
         return _invalid(2, "AUTH_MISSING_FIELD", "invalid state_hash")
     for field in _REQUIRED_STRING_FIELDS:
