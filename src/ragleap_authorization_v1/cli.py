@@ -41,28 +41,25 @@ def run_authorization() -> list[dict[str, object]]:
     rows = []
     for case in corpus["vectors"]:
         artifact = case["artifact"]
-        if "state_hash" not in artifact:
-            actual_error = "STATE_HASH_MISSING"
-            actual_decision = "DENY"
-        else:
-            result = verify_authorization(
-                artifact,
-                options,
-                proposed_action=case.get("proposed_action"),
-                state_snapshot=case.get("state_snapshot"),
-            )
-            code_map = {
+        result = verify_authorization(
+            artifact,
+            options,
+            proposed_action=case.get("proposed_action"),
+            state_snapshot=case.get("state_snapshot"),
+        )
+        code_map = {
                 "AUTH_EXPIRED": "EXPIRED",
                 "AUTH_KID_UNKNOWN": "UNKNOWN_KID",
                 "AUTH_SIGNATURE_INVALID": "INVALID_SIGNATURE",
                 "AUTH_MISSING_FIELD": "MISSING_FIELD",
                 "AUTH_AUDIENCE_MISMATCH": "AUDIENCE_MISMATCH",
-                "AUTH_REPLAY": "REPLAY",
-                "INTENT_HASH_MISMATCH": "INTENT_HASH_MISMATCH",
-                "STATE_HASH_MISMATCH": "STATE_HASH_MISMATCH",
-            }
-            actual_decision = "ALLOW" if result.valid else "DENY"
-            actual_error = None if result.valid else code_map.get(result.determining_code, result.determining_code)
+            "AUTH_REPLAY": "REPLAY",
+            "AUTH_STATE_HASH_MISSING": "STATE_HASH_MISSING",
+            "INTENT_HASH_MISMATCH": "INTENT_HASH_MISMATCH",
+            "STATE_HASH_MISMATCH": "STATE_HASH_MISMATCH",
+        }
+        actual_decision = "ALLOW" if result.valid else "DENY"
+        actual_error = None if result.valid else code_map.get(result.determining_code, result.determining_code)
         expected = case["expected"]
         passed = actual_decision == expected["decision"] and actual_error == expected["error"]
         rows.append({
