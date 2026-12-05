@@ -23,7 +23,7 @@ _ALLOWED_FIELDS = {
     "policy_version", "state_snapshot_hash", "engine_signature",
 }
 _REQUIRED_STRING_FIELDS = (
-    "auth_id", "issuer", "audience", "decision", "intent_hash", "state_hash", "policy_id"
+    "auth_id", "issuer", "audience", "decision", "intent_hash", "policy_id"
 )
 _UNSIGNED_LEGACY_FIELDS = {
     "authorization_id", "policy_version", "state_snapshot_hash", "engine_signature"
@@ -90,6 +90,10 @@ def _field_integrity(artifact: Any) -> VerificationResult | None:
         return _invalid(1, "AUTH_MISSING_FIELD", "artifact must be a JSON object")
     if any(key not in _ALLOWED_FIELDS for key in artifact):
         return _invalid(2, "AUTH_SIGNATURE_INVALID", "unknown top-level field")
+    if "state_hash" not in artifact:
+        return _invalid(2, "AUTH_STATE_HASH_MISSING")
+    if not isinstance(artifact.get("state_hash"), str):
+        return _invalid(2, "AUTH_MISSING_FIELD", "invalid state_hash")
     for field in _REQUIRED_STRING_FIELDS:
         if not isinstance(artifact.get(field), str):
             return _invalid(2, "AUTH_MISSING_FIELD", f"missing or invalid {field}")
