@@ -63,6 +63,8 @@ def loads_strict(data: bytes | str) -> Any:
 
 
 def _normalize(value: Any, *, parent_key: str | None = None) -> Any:
+    if parent_key == "ts" and not _is_safe_timestamp(value):
+        raise CanonicalizationError("INVALID_TIMESTAMP")
     if value is None or isinstance(value, bool):
         return value
     if isinstance(value, int):
@@ -100,6 +102,10 @@ def _normalize(value: Any, *, parent_key: str | None = None) -> Any:
             for key in sorted(normalized_items, key=lambda item: item.encode("utf-8"))
         }
     raise CanonicalizationError("UNSUPPORTED_TYPE")
+
+
+def _is_safe_timestamp(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and abs(value) <= SAFE_INTEGER
 
 
 def canonical_json(value: Any) -> bytes:
