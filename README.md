@@ -22,7 +22,7 @@ python -m pip install -e ".[test]"
 python -m pytest
 ```
 
-Run the precedence corpus and print a per-case report:
+Run each locked corpus and print a per-case report:
 
 ```bash
 python -m ragleap_authorization_v1.cli --corpus precedence
