@@ -91,11 +91,11 @@ def run_authorization() -> list[dict[str, Any]]:
             if "proposed_action" in case:
                 action_hash = hashlib.sha256(canonical_json(case["proposed_action"])).hexdigest()
                 if action_hash != artifact["intent_hash"]:
-                    decision, code, step = "DENY", "INTENT_HASH_MISMATCH (PEP boundary)", 15
+                    decision, code, step = "DENY", "INTENT_HASH_MISMATCH", 15
             if decision == "ALLOW" and "state_snapshot" in case:
                 state_hash = hashlib.sha256(canonical_json(case["state_snapshot"])).hexdigest()
                 if state_hash != artifact["state_hash"]:
-                    decision, code, step = "DENY", "STATE_HASH_MISMATCH (PEP boundary)", 15
+                    decision, code, step = "DENY", "STATE_HASH_MISMATCH", 15
         else:
             decision, step = "DENY", result.step
             mapping = {
