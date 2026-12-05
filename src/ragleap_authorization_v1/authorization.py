@@ -112,8 +112,10 @@ def _field_integrity(artifact: Any) -> VerificationResult | None:
 
 
 def _encoding_and_expiry(artifact: dict[str, Any]) -> tuple[str | None, int | None, str | None]:
-    alg = artifact.get("alg")
     signature = artifact.get("signature")
+    alg = artifact.get("alg")
+    if alg is None and isinstance(signature, dict):
+        alg = signature.get("alg")
     if alg == "ed25519":
         return None, None, "NOT_SUPPORTED"
     if alg != "Ed25519":
