@@ -15,4 +15,5 @@ jobs:
       - run: python -m pip install -e ".[test]"
       - run: python -m pytest
       - run: python -m ragleap_authorization_v1.cli --corpus precedence
+      - run: python -m ragleap_authorization_v1.cli --corpus authorization
       - run: python -m ragleap_authorization_v1.cli --corpus canonicalization
