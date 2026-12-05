@@ -16,13 +16,15 @@ VECTORS = ROOT / "vectors"
 
 
 def _row(case: str, decision: str, code: str | None, step: int | None,
-         expected_decision: str, expected_error: str | None) -> dict[str, Any]:
-    actual_error = code
+         expected_decision: str, expected_error: str | None,
+         boundary_error: str | None = None) -> dict[str, Any]:
+    actual_error = boundary_error if boundary_error is not None else code
     passed = decision == expected_decision and actual_error == expected_error
     return {
         "case": case,
         "decision": decision,
         "determining_code": code,
+        "boundary_error": boundary_error,
         "step": step,
         "expected_decision": expected_decision,
         "expected_error": expected_error,
@@ -86,18 +88,19 @@ def run_authorization() -> list[dict[str, Any]]:
             })
             continue
 
+        boundary_error = None
         if result.valid:
             decision, code, step = "ALLOW", None, None
             if "proposed_action" in case:
                 action_hash = hashlib.sha256(canonical_json(case["proposed_action"])).hexdigest()
                 if action_hash != artifact["intent_hash"]:
-                    decision, code, step = "DENY", "INTENT_HASH_MISMATCH", 15
+                    decision, boundary_error, step = "DENY", "INTENT_HASH_MISMATCH", 15
             if decision == "ALLOW" and "state_snapshot" in case:
                 state_hash = hashlib.sha256(canonical_json(case["state_snapshot"])).hexdigest()
                 if state_hash != artifact["state_hash"]:
-                    decision, code, step = "DENY", "STATE_HASH_MISMATCH", 15
+                    decision, boundary_error, step = "DENY", "STATE_HASH_MISMATCH", 15
         else:
-            decision, step = "DENY", result.step
+            decision, step, code = "DENY", result.step, result.determining_code
             mapping = {
                 "AUTH_EXPIRED": "EXPIRED",
                 "AUTH_KID_UNKNOWN": "UNKNOWN_KID",
@@ -105,11 +108,12 @@ def run_authorization() -> list[dict[str, Any]]:
                 "AUTH_MISSING_FIELD": "STATE_HASH_MISSING" if "state_hash" not in artifact else "MISSING_FIELD",
                 "AUTH_AUDIENCE_MISMATCH": "AUDIENCE_MISMATCH",
             }
-            code = mapping.get(result.determining_code, result.determining_code)
+            boundary_error = mapping.get(code, code)
 
         rows.append(_row(
             case["id"], decision, code, step,
-            case["expected"]["decision"], case["expected"].get("error")
+            case["expected"]["decision"], case["expected"].get("error"),
+            boundary_error=boundary_error,
         ))
     return rows
 
@@ -129,7 +133,7 @@ def run_precedence() -> list[dict[str, Any]]:
         )
         rows.append({
             "case": case["id"], "decision": result.status.upper(),
-            "determining_code": result.determining_code, "step": result.step,
+            "determining_code": result.determining_code, "boundary_error": None, "step": result.step,
             "expected_decision": expected["status"].upper(),
             "expected_error": expected["determining_code"],
             "verdict": "MATCH" if passed else "MISMATCH",
@@ -139,12 +143,13 @@ def run_precedence() -> list[dict[str, Any]]:
 
 def _print_report(name: str, rows: list[dict[str, Any]]) -> bool:
     print(f"\n## {name}")
-    print("| Case | Decision | Determining code | Step | Verdict |")
-    print("|---|---|---|---:|---|")
+    print("| Case | Decision | Determining code | Boundary outcome | Step | Verdict |")
+    print("|---|---|---|---|---:|---|")
     for row in rows:
         code = row["determining_code"] or "—"
         step = row["step"] if row["step"] is not None else "—"
-        print(f'| {row["case"]} | {row["decision"]} | {code} | {step} | {row["verdict"]} |')
+        boundary = row.get("boundary_error") or "—"
+        print(f'| {row["case"]} | {row["decision"]} | {code} | {boundary} | {step} | {row["verdict"]} |')
     passed = sum(row["verdict"] == "MATCH" for row in rows)
     unsupported = sum(row["verdict"] == "NOT_SUPPORTED" for row in rows)
     print(f"{passed}/{len(rows) - unsupported} matched; {unsupported} not supported")
