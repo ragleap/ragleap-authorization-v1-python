@@ -2,41 +2,34 @@
 
 An independent Python verifier for the OxDeAI AuthorizationV1 specification. This repository is separate from RagLeap Core.
 
-## Current implementation status
+## v0 scope
 
-The first implementation milestone covers:
+- Verification only; no authorization issuance or action execution.
+- Encoding A / Ed25519 only.
+- Read-only replay lookup behind an interface; no replay-store mutation.
+- Locked corpora: canonicalization-v1, authorization-v1, authorization-precedence-v1.
+- Encoding B and DelegationV1 are explicitly **NOT_SUPPORTED**, never PASS.
+- The authorization corpus runner keeps artifact verification (AUTH_* codes) separate from PEP step-15 action/state binding outcomes.
 
-- independent canonicalization-v1 implementation and its locked corpus;
-- AuthorizationV1 Encoding A (Ed25519) verification;
-- the 15 locked authorization-precedence-v1 cases;
-- a read-only replay-check interface.
-
-Encoding B and delegation are explicitly **NOT_SUPPORTED** in v0. This is verification-only: it does not issue authorizations, execute actions, or mutate a replay store.
-
-## Run
+## Reproduce from a clean clone
 
 Python 3.10+ is required.
 
 ```bash
 python -m pip install -e ".[test]"
 python -m pytest
+python -m ragleap_authorization_v1.cli --corpus all
 ```
 
-Run each locked corpus and print a per-case report:
-
-```bash
-python -m ragleap_authorization_v1.cli --corpus precedence
-```
-
-The acceptance authority is each vector's `expected` values. Differential comparison with another implementation is not used as the pass criterion.
+The single `--corpus all` command runs all three v0 corpora and prints per-case decision, determining code, step, and match/mismatch. Acceptance is against each locked vector's expected values, not another implementation.
 
 ## Pinned inputs
 
-Normative inputs are pinned to `oxdeai/oxdeai@65719d491263c0b78af104e55361c287212e65ed`. The copied locked vectors are stored under `vectors/`; their source is the allowed `docs/spec/test-vectors/` path at that commit.
+Normative inputs are pinned to `oxdeai/oxdeai@65719d491263c0b78af104e55361c287212e65ed`. The copied locked vectors are stored under `vectors/` and originate from the permitted `docs/spec/test-vectors/` paths at that commit.
 
-## Independence boundary
+## Independence
 
-Implementation is based on the normative documents and locked vectors only. No OxDeAI verifier, harness, package implementation, or other language track is used as implementation input. AI assistance: ChatGPT (OpenAI GPT-6), used for planning and code assistance. The allowed-input restriction is procedural, not a technically enforced sandbox; see `INDEPENDENCE.md`.
+Implementation is based on normative documents and locked vectors only. No OxDeAI verifier, harness, package implementation, or other language track is used as implementation input. ChatGPT (OpenAI GPT-6) assisted with planning and code assistance. The allowed-input restriction was procedural, not a technically enforced sandbox; excluded Git objects may remain accessible. See `INDEPENDENCE.md`.
 
 ## License
 
