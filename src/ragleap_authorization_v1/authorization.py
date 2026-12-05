@@ -124,15 +124,8 @@ def _encoding_and_expiry(artifact: dict[str, Any]) -> tuple[str | None, int | No
         return None, None, "NOT_SUPPORTED"
     if alg != "Ed25519":
         return None, None, "AUTH_ALG_UNSUPPORTED"
-    if not _is_safe_int(artifact.get("expiry")):
-        return None, None, "AUTH_MISSING_FIELD"
-    expiry = artifact["expiry"]
-    if "expires_at" in artifact:
-        if not _is_safe_int(artifact["expires_at"]):
-            return None, None, "AUTH_MISSING_FIELD"
-        if artifact["expires_at"] != expiry:
-            return None, expiry, "AUTH_SIGNATURE_INVALID"
-    if isinstance(signature, dict):
+    nested = isinstance(signature, dict)
+    if nested:
         if not all(isinstance(signature.get(k), str) for k in ("alg", "kid", "sig")):
             return None, None, "AUTH_MISSING_FIELD"
         if "alg" not in artifact or "kid" not in artifact:
@@ -141,6 +134,23 @@ def _encoding_and_expiry(artifact: dict[str, Any]) -> tuple[str | None, int | No
             return None, None, "AUTH_ALG_UNSUPPORTED"
     elif not isinstance(signature, str):
         return None, None, "AUTH_MISSING_FIELD"
+
+    has_expiry = "expiry" in artifact
+    has_expires_at = "expires_at" in artifact
+    if has_expiry and not _is_safe_int(artifact["expiry"]):
+        return None, None, "AUTH_MISSING_FIELD"
+    if has_expires_at and not _is_safe_int(artifact["expires_at"]):
+        return None, None, "AUTH_MISSING_FIELD"
+    if not has_expiry and not has_expires_at:
+        return None, None, "AUTH_MISSING_FIELD"
+
+    # Encoding A flat signatures require the signed expiry field. Nested
+    # signatures cover whichever expiry name is present.
+    if not nested and not has_expiry:
+        return None, None, "AUTH_MISSING_FIELD"
+    expiry = artifact["expiry"] if has_expiry else artifact["expires_at"]
+    if has_expiry and has_expires_at and artifact["expiry"] != artifact["expires_at"]:
+        return None, expiry, "AUTH_SIGNATURE_INVALID"
     return "A", expiry, None
 
 
@@ -212,6 +222,11 @@ def verify_authorization(
     if key is None or key.get("alg") != "Ed25519":
         return _invalid(8, "AUTH_KID_UNKNOWN")
 
+    public_key_text = key.get("public_key", key.get("public_key_pem"))
+    public_key = _load_public_key(public_key_text) if isinstance(public_key_text, str) else None
+    if public_key is None:
+        return _invalid(8, "AUTH_KID_UNKNOWN")
+
     now = options["now"]
     if key.get("status") not in (None, "active"):
         return _invalid(9, "AUTH_KEY_INACTIVE")
@@ -219,11 +234,6 @@ def verify_authorization(
         return _invalid(9, "AUTH_KEY_INACTIVE")
     if "not_after" in key and (not _is_safe_int(key["not_after"]) or now > key["not_after"]):
         return _invalid(9, "AUTH_KEY_INACTIVE")
-
-    public_key_text = key.get("public_key", key.get("public_key_pem"))
-    public_key = _load_public_key(public_key_text) if isinstance(public_key_text, str) else None
-    if public_key is None:
-        return _invalid(8, "AUTH_KID_UNKNOWN")
 
     signature_value = artifact["signature"]
     signature_text = signature_value if isinstance(signature_value, str) else signature_value["sig"]
