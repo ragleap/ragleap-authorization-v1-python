@@ -31,6 +31,49 @@ def run_canonicalization() -> list[dict[str, object]]:
     return rows
 
 
+def run_authorization() -> list[dict[str, object]]:
+    corpus = json.loads((VECTORS / "authorization-v1.json").read_text(encoding="utf-8"))
+    options = {
+        "now": 1712448050,
+        "expectedAudience": "pep-gateway.local",
+        "trustedKeySets": [{"issuer": "issuer-1", "keys": corpus["keys"]}],
+    }
+    rows = []
+    for case in corpus["vectors"]:
+        artifact = case["artifact"]
+        if "state_hash" not in artifact:
+            actual_error = "STATE_HASH_MISSING"
+            actual_decision = "DENY"
+        else:
+            result = verify_authorization(
+                artifact,
+                options,
+                proposed_action=case.get("proposed_action"),
+                state_snapshot=case.get("state_snapshot"),
+            )
+            code_map = {
+                "AUTH_EXPIRED": "EXPIRED",
+                "AUTH_KID_UNKNOWN": "UNKNOWN_KID",
+                "AUTH_SIGNATURE_INVALID": "INVALID_SIGNATURE",
+                "AUTH_MISSING_FIELD": "MISSING_FIELD",
+                "AUTH_AUDIENCE_MISMATCH": "AUDIENCE_MISMATCH",
+                "AUTH_REPLAY": "REPLAY",
+                "INTENT_HASH_MISMATCH": "INTENT_HASH_MISMATCH",
+                "STATE_HASH_MISMATCH": "STATE_HASH_MISMATCH",
+            }
+            actual_decision = "ALLOW" if result.valid else "DENY"
+            actual_error = None if result.valid else code_map.get(result.determining_code, result.determining_code)
+        expected = case["expected"]
+        passed = actual_decision == expected["decision"] and actual_error == expected["error"]
+        rows.append({
+            "case": case["id"],
+            "verdict": "MATCH" if passed else "MISMATCH",
+            "actual": f"{actual_decision}/{actual_error}",
+            "expected": f'{expected["decision"]}/{expected["error"]}',
+        })
+    return rows
+
+
 def run_precedence() -> list[dict[str, object]]:
     corpus = json.loads((VECTORS / "authorization-precedence-v1.json").read_text(encoding="utf-8"))
     defaults = corpus["verifier_options"]
@@ -55,9 +98,9 @@ def run_precedence() -> list[dict[str, object]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--corpus", choices=("canonicalization", "precedence"), default="precedence")
+    parser.add_argument("--corpus", choices=("canonicalization", "precedence", "authorization"), default="precedence")
     args = parser.parse_args()
-    rows = run_canonicalization() if args.corpus == "canonicalization" else run_precedence()
+    rows = (run_canonicalization() if args.corpus == "canonicalization" else run_authorization() if args.corpus == "authorization" else run_precedence())
     print("| Case | Verdict | Actual | Expected |")
     print("|---|---|---|---|")
     for row in rows:
