@@ -38,3 +38,40 @@ def test_encoding_b_is_explicitly_not_supported():
     assert result.status == "not_supported"
     assert result.step == 5
     assert result.determining_code is None
+
+
+def test_nested_encoding_a_can_use_signed_expires_at_only():
+    from ragleap_authorization_v1.authorization import _encoding_and_expiry
+
+    artifact = {
+        "alg": "Ed25519",
+        "kid": "key-1",
+        "expires_at": 1712448600,
+        "signature": {"alg": "Ed25519", "kid": "key-1", "sig": "placeholder"},
+    }
+    assert _encoding_and_expiry(artifact) == ("A", 1712448600, None)
+
+
+def test_flat_encoding_a_requires_expiry_even_if_expires_at_exists():
+    from ragleap_authorization_v1.authorization import _encoding_and_expiry
+
+    artifact = {
+        "alg": "Ed25519",
+        "kid": "key-1",
+        "expires_at": 1712448600,
+        "signature": "placeholder",
+    }
+    assert _encoding_and_expiry(artifact) == (None, None, "AUTH_MISSING_FIELD")
+
+
+def test_conflicting_nested_expiry_fields_reject_with_signature_invalid():
+    from ragleap_authorization_v1.authorization import _encoding_and_expiry
+
+    artifact = {
+        "alg": "Ed25519",
+        "kid": "key-1",
+        "expiry": 1712448000,
+        "expires_at": 1712448600,
+        "signature": {"alg": "Ed25519", "kid": "key-1", "sig": "placeholder"},
+    }
+    assert _encoding_and_expiry(artifact) == (None, 1712448000, "AUTH_SIGNATURE_INVALID")
